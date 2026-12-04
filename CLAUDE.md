@@ -128,7 +128,7 @@ ftth-v411/
 
 ## Auth Models (3 separate)
 
-1. **Staff token** - header `Authorization: Bearer <hex token>`. Login via `POST /api/auth/login` (admin/admin123 default). Token disimpan di `users.token`, juga di localStorage `ftth_user` untuk SPA.
+1. **Staff token** - header `Authorization: Bearer <hex token>`. Login via `POST /api/auth/login` (admin pertama dari ADMIN_DEFAULT_PASSWORD, lihat poin 6). Token disimpan di `users.token`, juga di localStorage `ftth_user` untuk SPA.
 2. **Customer portal session** - bearer token dari `customer_portal_sessions` table. Login via `POST /api/portal/auth/request-otp` → `verify-otp`. OTP via MPWA WhatsApp gateway (dev mode: log ke console).
 3. **Public API key** - header `Authorization: Bearer jbk_live_<32hex>`. Bcrypt hashed, scoped (`marketing:read`, `reports:read`, `leads:read`, `collections:read`, `sahabat:read`, `tickets:read`, `*`). Created via `POST /api/api-keys` (admin only).
 
@@ -349,8 +349,8 @@ Lalu manual step di cPanel `https://103.194.47.165:2083`:
 
 **cPanel SSH (jika perlu debug):**
 ```bash
-ssh -i ~/.ssh/access-jabnet-cpanel jabnet@103.194.47.165   # passphrase [REMOVED-SECRET]
-mysql -u jabnet_crm_user -p'[REMOVED-SECRET]' jabnet_fiber      # DB CLI
+ssh -i ~/.ssh/access-jabnet-cpanel jabnet@103.194.47.165   # passphrase: lihat password manager
+mysql -u jabnet_crm_user -p'<DB_PASSWORD>' jabnet_fiber      # DB CLI
 ```
 
 ---

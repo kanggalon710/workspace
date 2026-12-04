@@ -644,7 +644,7 @@ Expected: 0 errors.
 npm run dev
 ```
 
-Di browser baru: login dengan default admin (username `admin`, password `[REMOVED-SECRET]` atau `admin123` atau `[REMOVED-SECRET]` per env). Inspect `localStorage.ftth_user`:
+Di browser baru: login dengan default admin (username `admin`, password `<ADMIN_DEFAULT_PASSWORD>` atau `<ADMIN_DEFAULT_PASSWORD>` atau `<DB_PASSWORD>` per env). Inspect `localStorage.ftth_user`:
 - `isSystemAdmin: true` (kalau admin user properly seeded as System-Admin di mitra=1)
 - `roleName: "System-Admin"` atau "admin (legacy)" - kalau seed migration belum jalan, restart server
 
@@ -789,7 +789,7 @@ Expected: 0 errors.
 
 Login dulu untuk dapat token:
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:3001/api/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"[REMOVED-SECRET]"}' | grep -oP '"token":"\K[^"]+')
+TOKEN=$(curl -s -X POST http://localhost:3001/api/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"<ADMIN_DEFAULT_PASSWORD>"}' | grep -oP '"token":"\K[^"]+')
 echo "Token: $TOKEN"
 ```
 
@@ -963,7 +963,7 @@ npx tsc --noEmit
 
 Login as admin (System-Admin):
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:3001/api/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"[REMOVED-SECRET]"}' | grep -oP '"token":"\K[^"]+')
+TOKEN=$(curl -s -X POST http://localhost:3001/api/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"<ADMIN_DEFAULT_PASSWORD>"}' | grep -oP '"token":"\K[^"]+')
 ```
 
 Test create with missing admin (expect 400):
@@ -1608,7 +1608,7 @@ Test sequence (semua via browser):
 
 | # | Skenario | Expected | Pass/Fail |
 |---|---|---|---|
-| 1 | Login `admin` / `[REMOVED-SECRET]` | localStorage `ftth_user` punya `isSystemAdmin: true`, `roleName: "System-Admin"` | |
+| 1 | Login `admin` / `<ADMIN_DEFAULT_PASSWORD>` | localStorage `ftth_user` punya `isSystemAdmin: true`, `roleName: "System-Admin"` | |
 | 2 | /mitra → semua 3 mitra muncul | yoga, ASAKA, dst | |
 | 3 | Edit JABNET (mitra=1) → tab Anggota | Tampil 4 platform owners (yoga, admin, Mikhail, Bah Yus) + lainnya, role selector di tiap row | |
 | 4 | Edit ASAKA → tab Anggota | Tampil anggota ASAKA, role selector tanpa option "System-Admin" | |
@@ -1648,7 +1648,7 @@ User manually:
 
 Kalau ada issue saat startup migration (e.g. seedDefaultRolesIfNeeded gagal partial):
 - SSH ke cPanel, cek log: `tail -100 ~/logs/nodejs/error.log`
-- Inspect DB state: `mysql -u jabnet_crm_user -p'[REMOVED-SECRET]' jabnet_fiber -e "SELECT name FROM roles; SELECT u.username, r.name FROM users u JOIN user_mitras um ON um.user_id=u.id LEFT JOIN roles r ON r.id=um.role_id WHERE um.mitra_id=1;"`
+- Inspect DB state: `mysql -u jabnet_crm_user -p'<DB_PASSWORD>' jabnet_fiber -e "SELECT name FROM roles; SELECT u.username, r.name FROM users u JOIN user_mitras um ON um.user_id=u.id LEFT JOIN roles r ON r.id=um.role_id WHERE um.mitra_id=1;"`
 
 ---
 

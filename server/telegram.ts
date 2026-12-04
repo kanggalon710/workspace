@@ -2,7 +2,7 @@
  * Telegram Bot Adapter (v4.2.1)
  * -----------------------------
  * Integrasi dengan Telegram Bot API untuk kirim notifikasi per-user (staff).
- * Pairing flow: user generate 6-digit kode → kirim `/start <kode>` ke bot →
+ * Pairing flow: user generate 8-digit kode → kirim `/start <kode>` ke bot →
  * server resolve kode → simpan chat_id ke users.telegram_chat_id.
  *
  * Config di app_settings:
@@ -18,6 +18,7 @@
  *   - telegram_prefs    (JSON: notif toggle per event)
  */
 
+import crypto from "node:crypto";
 import { storage } from "./storage.js";
 
 export interface TelegramConfig {
@@ -75,15 +76,21 @@ function purgeExpiredPairings(): void {
   }
 }
 
-/** Generate 6-digit pairing code untuk user tertentu. TTL 5 menit. */
+/** Panjang kode pairing (digit). 8 digit + throttle per chat/IP; sebelumnya 6 digit. */
+export const PAIRING_CODE_LENGTH = 8;
+
+/** Generate pairing code numerik 8 digit (CSPRNG) untuk user tertentu. TTL 5 menit, sekali pakai. */
 export function generatePairingCode(userId: number): string {
   purgeExpiredPairings();
   // Hapus code lama user ini (kalau re-request)
   for (const [code, p] of pairingCodes.entries()) {
     if (p.userId === userId) pairingCodes.delete(code);
   }
-  // 6-digit numeric, leading zero OK
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  // Numerik, leading zero OK; crypto.randomInt (bukan Math.random) agar tidak bisa ditebak.
+  let code: string;
+  do {
+    code = crypto.randomInt(0, 10 ** PAIRING_CODE_LENGTH).toString().padStart(PAIRING_CODE_LENGTH, "0");
+  } while (pairingCodes.has(code));
   pairingCodes.set(code, {
     code,
     userId,

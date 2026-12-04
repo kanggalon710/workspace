@@ -47,3 +47,13 @@ dist.bak*/
 # Local one-off bundle artifacts (built via esbuild, scp'd to cPanel — never commit)
 import-collections.mjs
 *.bundle.mjs
+
+# SQLite snapshot of the legacy system (35 MB, contains customer data): never track.
+# History before 2026-12 still contains it; purge needs an approved history rewrite.
+legacy-data.db
+legacy-data.db-shm
+legacy-data.db-wal
+*.db
+
+# Local agent permissions can embed login curl commands with passwords.
+.claude/settings.local.json

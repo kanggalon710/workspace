@@ -1,5 +1,5 @@
 # STATE - JABNET Workspace
-Updated: 2026-10-06 by Claude Fable 5 (Claude Code)
+Updated: 2026-12-04 by claude-sonnet-5-5 (Claude Code)
 
 ## What this is
 Operational platform for JABNET FTTH. Backend: Node 20, Express 5, Drizzle/MySQL.
@@ -30,6 +30,12 @@ production without explicit user approval.
   belum_bayar/dihubungi/janji_bayar/lunas/menunggak, activity log, WA CTA.
   All gates green: typecheck 0, 496/496 tests, build OK, live-verified on scratch MySQL +
   headless Chromium at 360/768/1280 (clean console, no overflow, 403 for non-root tenants).
+
+## Security audit 2026-12 (branch `security-audit-2026-12`, local only)
+Webhooks fail-closed (env: META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, TIKTOK_WEBHOOK_TOKEN,
+TELEGRAM_WEBHOOK_SECRET, Chatwoot secret in /integrations), security headers, generic prod 5xx,
+miniMarkdown XSS fix, secrets scrubbed from docs, legacy-data.db untracked (still in history).
+Open items: `.ai/TODO.md` section "Security audit 2026-12". Collection Mitra is already committed on main.
 
 ## In progress
 Nothing running. Next step: commit the Collection Mitra work (await user direction on

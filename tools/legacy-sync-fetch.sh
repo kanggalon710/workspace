@@ -9,14 +9,14 @@
 # Env (opsional):
 #   LEGACY_SSH_HOST=103.194.46.164
 #   LEGACY_SSH_USER=hidayatulloh710
-#   LEGACY_SSH_PASS=[REMOVED-SECRET]          (default; password SSH bukan key passphrase)
+#   LEGACY_SSH_PASS=<wajib>   (password SSH; tidak ada default - ambil dari password manager)
 #   LEGACY_DB_PATH=/var/www/ftth-tools/data.db
 
 set -euo pipefail
 
 HOST="${LEGACY_SSH_HOST:-103.194.46.164}"
 USER="${LEGACY_SSH_USER:-hidayatulloh710}"
-PASS="${LEGACY_SSH_PASS:-[REMOVED-SECRET]}"
+PASS="${LEGACY_SSH_PASS:?LEGACY_SSH_PASS wajib di-set (password SSH legacy; jangan simpan di repo)}"
 REMOTE_DB="${LEGACY_DB_PATH:-/var/www/ftth-tools/data.db}"
 OUT="${1:-./legacy-data.db}"
 

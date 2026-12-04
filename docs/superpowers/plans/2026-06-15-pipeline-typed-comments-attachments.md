@@ -461,7 +461,7 @@ Expected: 0 type errors; build succeeds.
 
 With the harness running (rebuild + restart the server first), exercise the flow:
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:3002/api/auth/login -H 'Content-Type: application/json' -d '{"username":"admin","password":"[REMOVED-SECRET]"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"]["user"]["token"])')
+TOKEN=$(curl -s -X POST http://localhost:3002/api/auth/login -H 'Content-Type: application/json' -d '{"username":"admin","password":"<ADMIN_DEFAULT_PASSWORD>"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"]["user"]["token"])')
 PID=$(curl -s -X POST http://localhost:3002/api/pipelines -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"name":"C"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"]["id"])')
 SID=$(curl -s -X POST http://localhost:3002/api/pipelines/$PID/stages -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"label":"S"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"]["id"])')
 CID=$(curl -s -X POST http://localhost:3002/api/pipelines/$PID/cards -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "{\"stageId\":$SID,\"title\":\"Card\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"]["id"])')

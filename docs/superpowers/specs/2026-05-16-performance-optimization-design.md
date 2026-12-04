@@ -518,7 +518,7 @@ Setelah Phase D, user setup cPanel cron job manually (1 line, di cPanel UI).
 **Phase A:**
 - `SHOW INDEX FROM users` shows `idx_users_token`
 - `EXPLAIN SELECT * FROM users WHERE token=?` shows `type: ref`
-- Login still works admin/[REMOVED-SECRET]
+- Login still works admin/<ADMIN_DEFAULT_PASSWORD>
 
 **Phase B:**
 - Dashboard loads <700ms (browser DevTools Network)

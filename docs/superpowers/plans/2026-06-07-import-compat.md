@@ -283,7 +283,7 @@ Expected: PASS (coordinate type unaffected).
 
 The user re-runs on dev (per [[reference-run-oneoff-script-cpanel]]): bundle locally → scp → run on the box, e.g.:
 ```
-DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=jabnet_crm_user DB_PASSWORD='[REMOVED-SECRET]' \
+DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=jabnet_crm_user DB_PASSWORD='<DB_PASSWORD>' \
   DB_NAME=jabnet_fiber_dev node leads-import.mjs --reset [--default-assignee <userId>]
 ```
 Then verify "Leads (Marketing)" has a **Koordinat** field (map + wilayah/ODP in the card modal) and validated assignees; check the summary tallies.

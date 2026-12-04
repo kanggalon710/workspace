@@ -89,3 +89,29 @@ export function clearRateAttempts(bucket: string, key: string) {
 export function rateLimitKey(req: Request): string {
   return `${req.authUser?.id ?? "anon"}:${req.authUser?.activeMitraId ?? "-"}:${clientIp(req)}`;
 }
+
+/**
+ * Limiter yang menghitung SETIAP request (bukan hanya yang gagal), untuk endpoint publik
+ * tanpa auth (webhook, coverage-check). Default key = IP; lewat keyOf bila perlu.
+ */
+export function createCountingRateLimiter(opts: RateLimiterOpts) {
+  const check = createRateLimiter({ ...opts, keyOf: opts.keyOf ?? clientIp });
+  const keyOf = opts.keyOf ?? clientIp;
+  return function countingRateLimiter(req: Request, res: Response, next: () => void) {
+    check(req, res, () => {
+      recordRateAttempt(opts.bucket, keyOf(req), opts);
+      next();
+    });
+  };
+}
+
+/** Cek manual (tanpa Express): apakah key ini sedang di-lockout. Bucket harus sudah dibuat. */
+export function isRateLocked(bucket: string, key: string): boolean {
+  const e = rateBuckets.get(bucket)?.get(key);
+  return !!e && e.lockedUntil > Date.now();
+}
+
+/** Daftarkan bucket tanpa middleware, untuk throttle yang dipanggil manual di handler. */
+export function ensureRateBucket(bucket: string): void {
+  if (!rateBuckets.has(bucket)) rateBuckets.set(bucket, new Map());
+}

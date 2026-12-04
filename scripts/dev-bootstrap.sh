@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # JABNET Workspace — bootstrap dev lokal 1-perintah (Mac/Linux).
 # Menyiapkan MySQL (Docker), .env, tabel (db:push), lalu menjalankan app di http://localhost:3002
-# Login: admin / [REMOVED-SECRET]
+# Login: admin / password acak yang dicetak di akhir (juga tersimpan di .env)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -38,6 +38,8 @@ fi
 # 3. .env (buat kalau belum ada — tidak menimpa punyamu)
 if [ ! -f .env ]; then
   echo "▶ Membuat .env"
+  # Password admin dev diacak per instalasi; tidak ada literal di repo.
+  ADMIN_PW="Dev-$(node -e "console.log(require('crypto').randomBytes(9).toString('hex'))")-A1"
   cat > .env <<EOF
 PORT=${PORT}
 DB_HOST=${DB_HOST}
@@ -46,7 +48,7 @@ DB_USER=${DB_USER}
 DB_PASSWORD=${DB_PASSWORD}
 DB_NAME=${DB_NAME}
 SESSION_SECRET=dev-local-$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
-ADMIN_DEFAULT_PASSWORD=[REMOVED-SECRET]
+ADMIN_DEFAULT_PASSWORD=${ADMIN_PW}
 JABNET_UPLOAD_ROOT=./uploads
 TEAMSPACE_WORKER_ENABLED=true
 APP_PUBLIC_URL=http://localhost:${PORT}
@@ -65,7 +67,7 @@ npm run db:push
 
 # 6. Jalankan
 echo ""
-echo "✅ Siap. Membuka server di http://localhost:${PORT}  (login: admin / [REMOVED-SECRET])"
+echo "✅ Siap. Membuka server di http://localhost:${PORT}  (login: admin / lihat ADMIN_DEFAULT_PASSWORD di .env)"
 echo "   Sidebar → grup TEAMSPACE untuk fitur baru. Ctrl+C untuk berhenti."
 echo ""
 npm run dev

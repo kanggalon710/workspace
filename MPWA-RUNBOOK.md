@@ -90,7 +90,7 @@ ps -fU jabnet | grep 'Passenger NodeApp.*mpwa' | grep -v grep
 tail -100 /home/jabnet/folder_proyek/mpwa.jabnet.id/storage/logs/laravel.log | grep '^\[202' | tail -20
 
 # 3) Status sender JABNET di fiber app_settings
-export MYSQL_PWD='[REMOVED-SECRET]'
+export MYSQL_PWD='<DB_PASSWORD>'
 mysql -u jabnet_crm_user jabnet_fiber -e \
   "SELECT \`key\`, value FROM app_settings WHERE \`key\` LIKE 'mpwa%'"
 

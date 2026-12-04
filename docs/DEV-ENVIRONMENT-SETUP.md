@@ -51,7 +51,7 @@ cPanel → **MySQL Databases**:
 
 Verify via SSH (atau cPanel Terminal):
 ```bash
-mysql -u jabnet_crm_user -p'[REMOVED-SECRET]' -e "SHOW DATABASES" | grep jabnet
+mysql -u jabnet_crm_user -p'<DB_PASSWORD>' -e "SHOW DATABASES" | grep jabnet
 # expect 2 row: jabnet_fiber, jabnet_fiber_dev
 ```
 
@@ -152,7 +152,7 @@ Edit `/home/jabnet/private/fiber-jabnet-dev/config/.env`:
 DB_HOST=localhost
 DB_PORT=3306
 DB_USER=jabnet_crm_user
-DB_PASS=[REMOVED-SECRET]
+DB_PASS=<DB_PASSWORD>
 DB_NAME=jabnet_fiber_dev
 DB_SOCKET=/var/lib/mysql/mysql.sock
 
@@ -169,7 +169,7 @@ BILLING_SYNC_ENABLED=false
 UPLOADS_READ_ONLY=true
 
 # --- Other ---
-ADMIN_DEFAULT_PASSWORD=[REMOVED-SECRET]
+ADMIN_DEFAULT_PASSWORD=<choose-a-strong-password>
 NODE_ENV=production
 ```
 
@@ -231,7 +231,7 @@ bash ~/scripts/mirror-prod-to-dev.sh
 
 Cek dev DB punya tabel:
 ```bash
-mysql -u jabnet_crm_user -p'[REMOVED-SECRET]' jabnet_fiber_dev -e "SHOW TABLES" | wc -l
+mysql -u jabnet_crm_user -p'<DB_PASSWORD>' jabnet_fiber_dev -e "SHOW TABLES" | wc -l
 # expect ~65 tables
 ```
 

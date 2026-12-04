@@ -2000,7 +2000,7 @@ export default function IntegrationPage() {
             <ol className="space-y-1 text-muted-foreground list-decimal ml-4">
               <li>Chat <code className="font-mono">@BotFather</code> → <code className="font-mono">/newbot</code> → ikuti instruksi.</li>
               <li>Copy bot token → paste di form → Simpan (otomatis verify via getMe).</li>
-              <li>Set webhook: <code className="font-mono text-[10px]">https://api.telegram.org/bot&lt;TOKEN&gt;/setWebhook?url=&lt;APP_URL&gt;/api/telegram/webhook</code></li>
+              <li>Set webhook: <code className="font-mono text-[10px]">https://api.telegram.org/bot&lt;TOKEN&gt;/setWebhook?url=&lt;APP_URL&gt;/api/telegram/webhook&amp;secret_token=&lt;TELEGRAM_WEBHOOK_SECRET&gt;</code> (nilai sama dengan env server <code className="font-mono">TELEGRAM_WEBHOOK_SECRET</code>)</li>
               <li>Aktifkan toggle di atas. Staff connect dari halaman Profile mereka.</li>
             </ol>
           </div>

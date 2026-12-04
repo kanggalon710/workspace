@@ -215,7 +215,7 @@ Tambah toggle pill di tab **Diskon**, **Referral**, **Redemption**: "Tampilkan t
 ### Post-deploy (cPanel)
 
 1. `git push origin main` → GHA build → cPanel Update from Remote → Restart Node.js App.
-2. SSH: `mysql -u jabnet_crm_user -p'[REMOVED-SECRET]' jabnet_fiber -e "SHOW COLUMNS FROM customer_referrals LIKE 'deleted_at'"` → ada.
+2. SSH: `mysql -u jabnet_crm_user -p'<DB_PASSWORD>' jabnet_fiber -e "SHOW COLUMNS FROM customer_referrals LIKE 'deleted_at'"` → ada.
 3. Production smoke:
    - Login workspace.jabnet.id → /loyalty → edit 1 discount pending → confirm tersimpan, audit log catat.
    - Freeze 1 sahabat test, buat referral inbound → no reward → unfreeze.

@@ -21,7 +21,6 @@
  * - https://developers.chatwoot.com/api-reference/conversations/update-custom-attributes
  */
 
-import crypto from "crypto";
 import { storage } from "./storage.js";
 
 // -- Type definitions ------------------------------------------------------
@@ -59,23 +58,7 @@ export interface ChatwootWebhookEvent {
   [key: string]: any;
 }
 
-// -- HMAC verification (optional, recommended) -----------------------------
-
-/**
- * Verify webhook signature dari Chatwoot.
- * Header: X-Chatwoot-Webhook-Signature (atau "x-chatwoot-signature")
- * Hash: HMAC-SHA256(rawBody, secret)
- */
-export function verifyWebhookSignature(rawBody: string, signature: string | undefined, secret: string | null | undefined): boolean {
-  if (!secret) return true;  // skip verification kalau secret belum di-set
-  if (!signature) return false;
-  try {
-    const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
-    return crypto.timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(signature, "hex"));
-  } catch {
-    return false;
-  }
-}
+// Webhook HMAC verification: lihat verifyHmacSha256Hex di webhook-auth.ts (dipakai routes.ts).
 
 // -- Outbound API client ---------------------------------------------------
 

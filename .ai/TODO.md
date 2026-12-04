@@ -285,3 +285,11 @@
 - [ ] **#10 Pecah `server/routes.ts` (16.972) & `server/storage.ts` (16.045)** jadi
   modul per-domain. JANGAN dikerjakan di dalam sweep umum. App LIVE - butuh strategi
   bertahap, test, dan approval eksplisit.
+
+## Security audit 2026-12 - tindak lanjut (butuh manusia / persetujuan)
+- [ ] Set env produksi sebelum deploy: META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, TIKTOK_WEBHOOK_TOKEN, TELEGRAM_WEBHOOK_SECRET; isi webhook secret Chatwoot di /integrations. Tanpa itu webhook terkait menolak semua request (disengaja). Daftarkan ulang Telegram setWebhook dengan `secret_token` yang sama.
+- [ ] ROTASI password DB cPanel, passphrase SSH key, dan password SSH legacy (nilai lama ada di riwayat git dan di docs lama). Hapus riwayat `legacy-data.db` hanya dengan persetujuan (force-push).
+- [ ] CSP: pasang Report-Only dulu (Google Maps JS, tile Leaflet, inline style) sebelum enforce.
+- [ ] Hapus penerimaan hash SHA-256 legacy (routes.ts `verifyPassword`): hitung user dengan hash 64 hex, paksa reset bagi yang tidak login 30 hari, lalu hapus cabang.
+- [ ] `globalWriteGuard` masih allow-by-default untuk ~187 endpoint tak ter-map (teamspace, hr, loyalty, broadcast, whatsapp, ...); semuanya sudah wajib login dan mayoritas punya guard internal. Petakan per keluarga dengan test sebelum balik ke deny-by-default.
+- [ ] Sisa advisory: drizzle-orm (<0.45.2) dan zod (<4.6.6) butuh major/minor besar.

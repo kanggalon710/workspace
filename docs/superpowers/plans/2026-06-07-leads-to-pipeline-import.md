@@ -700,7 +700,7 @@ git commit -m "feat(pipelines): dev import script leads→pipeline (--reset/--he
 
 Run against the dev database (DB_NAME=jabnet_fiber_dev), e.g. on the dev cPanel box or via an SSH tunnel:
 ```bash
-DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=jabnet_crm_user DB_PASSWORD='[REMOVED-SECRET]' \
+DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=jabnet_crm_user DB_PASSWORD='<DB_PASSWORD>' \
   DB_NAME=jabnet_fiber_dev npx tsx tools/import-leads-to-pipeline.ts --reset
 ```
 Then verify:

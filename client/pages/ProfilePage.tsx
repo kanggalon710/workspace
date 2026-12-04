@@ -867,7 +867,7 @@ export default function ProfilePage() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">Hubungkan akun Telegram</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Klik tombol di samping → dapat kode 6-digit → kirim ke bot JABNET.
+                  Klik tombol di samping → dapat kode 8-digit → kirim ke bot JABNET.
                 </p>
               </div>
               <Button onClick={handleTgConnect} disabled={tgBusy} size="sm" className="gap-2 shrink-0">

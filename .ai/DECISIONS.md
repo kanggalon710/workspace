@@ -239,3 +239,9 @@ persis, tunda migrasi token.
 **Alasan:** Proof slice harus **zero visual regression** demi jaminan "tanpa memecah
 fitur/tampilan". Karena kini terpusat di satu komponen, migrasi ke token cukup satu baris
 nanti (roadmap #7). Deviasi dari aturan token-only ini disengaja & dikomentari di kode.
+
+## 2026-12-04 - Webhook publik fail-closed, tanpa helmet, tanpa CSP
+**Konteks:** Webhook Meta/TikTok/Telegram/Chatwoot menerima request tanpa autentikasi.
+**Pilihan:** (a) tambah `helmet` + CSP, (b) header eksplisit sendiri tanpa dependency, CSP ditunda.
+**Keputusan:** (b). Lima header di `server/http-hardening.ts`; CSP menunggu fase Report-Only karena peta Google. Semua verifier webhook menolak bila secret env kosong (lebih baik fitur mati terlihat daripada terbuka diam-diam). Error 5xx di produksi generik; detail hanya di log.
+**Konsekuensi:** Deploy tanpa env webhook akan menghentikan lead Meta/TikTok dan pairing Telegram sampai env diisi.

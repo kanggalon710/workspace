@@ -22,7 +22,7 @@
  *   # Run dari lokal via SSH tunnel ke cPanel MySQL:
  *   ssh -L 3307:127.0.0.1:3306 jabnet@103.194.47.165   # terminal lain
  *   DB_HOST=127.0.0.1 DB_PORT=3307 DB_USER=jabnet_crm_user \\
- *     DB_PASSWORD='[REMOVED-SECRET]' DB_NAME=jabnet_fiber \\
+ *     DB_PASSWORD='<DB_PASSWORD>' DB_NAME=jabnet_fiber \\
  *     node tools/legacy-sync-to-jabnet.mjs --src ./legacy-data.db
  *
  * Flags:

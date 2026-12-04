@@ -57,13 +57,23 @@ import { parseCollectionsMode } from "../shared/collectionsMode.js";
 import { validateBulkRequest, applyTagChange, parseTags, type BulkOp } from "../shared/bulkCardOps.js";
 import { getCollectionMetrics } from "./collection-metrics.js";
 import { computeAllPipelineMetrics } from "./pipeline-metrics-engine.js";
-import { createRateLimiter, recordRateAttempt, clearRateAttempts, rateLimitKey } from "./rate-limit.js";
+import { ensureRateBucket, isRateLocked, createCountingRateLimiter, createRateLimiter, recordRateAttempt, clearRateAttempts, rateLimitKey } from "./rate-limit.js";
+import { serverEnv } from "./env.js";
+import { clientErrorMessage } from "./http-hardening.js";
+import {
+  metaHandshakeChallenge,
+  verifyHmacSha256Hex,
+  verifyMetaSignature,
+  verifySharedToken,
+} from "./webhook-auth.js";
 import { METRIC_SOURCES, METRIC_AGGREGATIONS, METRIC_TYPES } from "../shared/pipelineMetrics.js";
 import { TIME_PRESETS } from "../shared/metricTimeWindow.js";
 import { FORMULA_TERM_KEYS, parseFormula } from "../shared/metricFormula.js";
 
 declare module "express-serve-static-core" {
   interface Request {
+    /** Raw JSON body, hanya diisi untuk path webhook (lihat captureWebhookRawBody). */
+    rawBody?: Buffer;
     authUser?: {
       id: number;
       username: string;
@@ -237,7 +247,9 @@ function sendSuccess(res: Response, data: unknown, statusCode = 200) {
 }
 
 function sendError(res: Response, message: string, statusCode = 400) {
-  res.status(statusCode).json({ success: false, error: message });
+  // 5xx di produksi: detail (SQL, path, stack) hanya ke log, klien dapat pesan generik.
+  if (serverEnv.isProd && statusCode >= 500) console.error(`[api ${statusCode}]`, message);
+  res.status(statusCode).json({ success: false, error: clientErrorMessage(message, statusCode, serverEnv.isProd) });
 }
 
 async function computeAuthFlags(userId: number, activeMitraId: number) {
@@ -724,6 +736,17 @@ const VERIFY_RESELLER_LIMIT = { bucket: "verify-reseller", maxAttempts: 5,  wind
 const BILLING_SYNC_LIMIT    = { bucket: "billing-sync",    maxAttempts: 10, windowMs: 5 * 60_000,  lockoutMs: 5  * 60_000 };
 const INTEGRATIONS_LIMIT    = { bucket: "integrations",    maxAttempts: 30, windowMs: 5 * 60_000,  lockoutMs: 5  * 60_000 };
 const MANUAL_SYNC_COOLDOWN_MS = 5 * 60_000; // 1 manual sync per mitra per 5 minutes
+
+// Endpoint publik tanpa auth (audit 2026-12-04). Key = IP saja: req.authUser selalu anon di sini.
+const PUBLIC_WEBHOOK_LIMIT   = { bucket: "public-webhook",  maxAttempts: 120, windowMs: 60_000,    lockoutMs: 5  * 60_000 };
+const TELEGRAM_WEBHOOK_LIMIT = { bucket: "telegram-webhook", maxAttempts: 120, windowMs: 60_000,   lockoutMs: 5  * 60_000 };
+const COVERAGE_CHECK_LIMIT   = { bucket: "coverage-check",  maxAttempts: 60,  windowMs: 60_000,    lockoutMs: 5  * 60_000 };
+// Longgar sedikit: banyak pelanggan seluler berbagi satu IP (CGNAT).
+const COVERAGE_REGISTER_LIMIT = { bucket: "coverage-register", maxAttempts: 10, windowMs: 10 * 60_000, lockoutMs: 15 * 60_000 };
+const publicWebhookLimiter = createCountingRateLimiter(PUBLIC_WEBHOOK_LIMIT);
+const telegramWebhookLimiter = createCountingRateLimiter(TELEGRAM_WEBHOOK_LIMIT);
+const coverageCheckLimiter = createCountingRateLimiter(COVERAGE_CHECK_LIMIT);
+const coverageRegisterLimiter = createCountingRateLimiter(COVERAGE_REGISTER_LIMIT);
 
 const verifyResellerLimiter = createRateLimiter(VERIFY_RESELLER_LIMIT);
 const billingSyncLimiter    = createRateLimiter(BILLING_SYNC_LIMIT);
@@ -2494,7 +2517,7 @@ router.post("/api/role-presets/:id/default", async (req: Request, res: Response)
 
 const COVERAGE_RADIUS_METERS = 250; // standar drop cable FTTH
 
-router.post("/api/coverage-check", async (req: Request, res: Response) => {
+router.post("/api/coverage-check", coverageCheckLimiter, async (req: Request, res: Response) => {
   try {
     const lat = Number(req.body?.lat);
     const lng = Number(req.body?.lng);
@@ -2605,7 +2628,7 @@ async function getMetaCapiConfig(): Promise<MetaCapiConfig | null> {
 }
 
 // Public registration from coverage check landing page
-router.post("/api/coverage-check/register", async (req: Request, res: Response) => {
+router.post("/api/coverage-check/register", coverageRegisterLimiter, async (req: Request, res: Response) => {
   try {
     const { name, phone, address, lat, lng, odpId, packageInterest } = req.body;
     if (!name || !phone) return sendError(res, "Nama dan nomor WhatsApp wajib diisi");
@@ -12756,11 +12779,19 @@ router.delete("/api/marketing/ads/campaigns/:id", async (req: Request, res: Resp
 });
 
 // Webhook: Meta Lead Ads
-router.post("/api/webhook/meta-leads", async (req: Request, res: Response) => {
+// Meta handshake adalah GET (hub.mode/hub.verify_token/hub.challenge); sebelumnya salah
+// ditangani di POST dan tanpa cek token. Fail closed: env kosong => 403.
+router.get("/api/webhook/meta-leads", publicWebhookLimiter, (req: Request, res: Response) => {
+  const challenge = metaHandshakeChallenge(req.query, process.env.META_WEBHOOK_VERIFY_TOKEN);
+  if (challenge === null) return res.status(403).json({ success: false, error: "Forbidden" });
+  res.type("text/plain").send(challenge);
+});
+
+router.post("/api/webhook/meta-leads", publicWebhookLimiter, async (req: Request, res: Response) => {
   try {
-    // Meta verification challenge
-    if (req.query["hub.mode"] === "subscribe") {
-      return res.send(req.query["hub.challenge"]);
+    // HMAC atas raw body dengan app secret; fail closed bila META_APP_SECRET tidak di-set.
+    if (!verifyMetaSignature(req.rawBody, req.headers["x-hub-signature-256"], process.env.META_APP_SECRET)) {
+      return res.status(401).json({ success: false, error: "Invalid signature" });
     }
     const entries = req.body?.entry || [];
     let created = 0;
@@ -12800,12 +12831,17 @@ router.post("/api/webhook/meta-leads", async (req: Request, res: Response) => {
       }
     }
     res.json({ success: true, created });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { sendError(res, e.message, 500); }
 });
 
 // Webhook: TikTok Lead Gen
-router.post("/api/webhook/tiktok-leads", async (req: Request, res: Response) => {
+// TikTok tidak menandatangani body: pakai shared token di header X-Webhook-Token
+// (isi di konfigurasi forwarder/Zapier). Fail closed bila TIKTOK_WEBHOOK_TOKEN kosong.
+router.post("/api/webhook/tiktok-leads", publicWebhookLimiter, async (req: Request, res: Response) => {
   try {
+    if (!verifySharedToken(req.headers["x-webhook-token"], process.env.TIKTOK_WEBHOOK_TOKEN)) {
+      return res.status(401).json({ success: false, error: "Invalid token" });
+    }
     const leads = Array.isArray(req.body) ? req.body : [req.body];
     let created = 0;
     for (const lead of leads) {
@@ -12827,7 +12863,7 @@ router.post("/api/webhook/tiktok-leads", async (req: Request, res: Response) => 
       created++;
     }
     res.json({ success: true, created });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { sendError(res, e.message, 500); }
 });
 
 // ===========================================================
@@ -14504,18 +14540,22 @@ router.delete("/api/integrations/chatwoot/keyword-rules/:id", async (req: Reques
  * POST /api/integrations/chatwoot/webhook - incoming webhook receiver
  * NO AUTH (Chatwoot tidak punya bearer; pakai HMAC signature verify)
  */
-router.post("/api/integrations/chatwoot/webhook", async (req: Request, res: Response) => {
+router.post("/api/integrations/chatwoot/webhook", publicWebhookLimiter, async (req: Request, res: Response) => {
   try {
     const config = await storage.getChatwootConfig();
     if (!config?.enabled) {
       return res.status(200).json({ success: true, ignored: "integration disabled" });
     }
 
-    // Verify HMAC signature kalau secret di-set
+    // HMAC WAJIB (audit 2026-12-04): tanpa secret terkonfigurasi request ditolak, bukan
+    // dilewatkan. Raw body dari express.json verify hook; fallback stringify hanya bila hilang.
     const signature = req.headers["x-chatwoot-signature"] as string | undefined ?? req.headers["x-chatwoot-webhook-signature"] as string | undefined;
-    const rawBody = JSON.stringify(req.body); // best-effort - Express sudah parse
-    const { verifyWebhookSignature, handleConversationCreated, handleMessageCreated } = await import("./chatwoot.js");
-    if (config.webhookSecret && !verifyWebhookSignature(rawBody, signature, config.webhookSecret)) {
+    const { handleConversationCreated, handleMessageCreated } = await import("./chatwoot.js");
+    if (!config.webhookSecret) {
+      console.warn("[Chatwoot] webhook ditolak: webhook secret belum dikonfigurasi");
+      return res.status(401).json({ success: false, error: "Webhook secret belum dikonfigurasi" });
+    }
+    if (!verifyHmacSha256Hex(req.rawBody ?? JSON.stringify(req.body), signature, config.webhookSecret)) {
       console.warn("[Chatwoot] webhook signature invalid");
       return res.status(401).json({ success: false, error: "Invalid signature" });
     }
@@ -15155,6 +15195,7 @@ import {
   sendTelegramMessage,
   getBotInfo,
   generatePairingCode,
+  PAIRING_CODE_LENGTH,
   resolvePairingCode,
   loadTelegramConfig,
   TELEGRAM_EVENT_DEFAULTS,
@@ -15238,20 +15279,31 @@ router.post("/api/auth/me/telegram/pair/request", async (req: Request, res: Resp
 /**
  * POST /api/telegram/webhook - Telegram ngirim update ke sini
  * Cuma handle message yg start dengan /start <code> untuk pairing.
- * Webhook ini harus diset di @BotFather → Bot Settings → Set Webhook,
- * atau via setWebhook API dengan URL publik (ngrok saat dev).
  *
- * Security: request body dari Telegram tidak signed, tapi semua yg dibutuhkan
- * (chat_id) ada di body. Pairing code 5-min TTL cukup.
+ * Auth (audit 2026-12-04): Telegram mengirim header X-Telegram-Bot-Api-Secret-Token
+ * berisi `secret_token` yang kita kirim saat setWebhook. WAJIB sama dengan env
+ * TELEGRAM_WEBHOOK_SECRET; env kosong => semua request ditolak (fail closed).
+ * Daftarkan ulang webhook setelah set env:
+ *   curl -F url=https://<host>/api/telegram/webhook -F secret_token=$TELEGRAM_WEBHOOK_SECRET \
+ *        https://api.telegram.org/bot<TOKEN>/setWebhook
+ * (secret_token: 1-256 karakter A-Z a-z 0-9 _ -).
+ *
+ * Tebakan kode pairing yang gagal di-throttle per chat id DAN per IP.
  */
-router.post("/api/telegram/webhook", async (req: Request, res: Response) => {
+const TELEGRAM_PAIR_FAIL_LIMIT = { bucket: "telegram-pair-fail", maxAttempts: 5, windowMs: 15 * 60_000, lockoutMs: 30 * 60_000 };
+ensureRateBucket(TELEGRAM_PAIR_FAIL_LIMIT.bucket);
+
+router.post("/api/telegram/webhook", telegramWebhookLimiter, async (req: Request, res: Response) => {
+  if (!verifySharedToken(req.headers["x-telegram-bot-api-secret-token"], process.env.TELEGRAM_WEBHOOK_SECRET)) {
+    return res.status(401).json({ success: false, error: "Invalid secret token" });
+  }
   try {
     const update = req.body ?? {};
     const msg = update.message;
     if (!msg?.text || !msg?.chat?.id) return sendSuccess(res, { ignored: true });
 
     const text = String(msg.text).trim();
-    const startMatch = text.match(/^\/start(?:\s+(\d{6}))?/);
+    const startMatch = text.match(new RegExp(`^/start(?:\\s+(\\d{${PAIRING_CODE_LENGTH}}))?`));
     if (!startMatch) return sendSuccess(res, { ignored: true });
 
     const cfg = await loadTelegramConfig();
@@ -15263,17 +15315,25 @@ router.post("/api/telegram/webhook", async (req: Request, res: Response) => {
 
     if (!code) {
       await sendTelegramMessage(cfg.botToken, chatId,
-        ` Halo! Untuk pairing akun JABNET Workspace, generate kode di Profile → Integrasi Telegram → Connect, lalu kirim:\n\n/start <kode-6-digit>`);
+        ` Halo! Untuk pairing akun JABNET Workspace, generate kode di Profile → Integrasi Telegram → Connect, lalu kirim:\n\n/start <kode-${PAIRING_CODE_LENGTH}-digit>`);
       return sendSuccess(res, { ok: true });
+    }
+
+    const chatKey = `chat:${chatId}`;
+    const ipKey = `ip:${req.ip || "unknown"}`;
+    if (isRateLocked(TELEGRAM_PAIR_FAIL_LIMIT.bucket, chatKey) || isRateLocked(TELEGRAM_PAIR_FAIL_LIMIT.bucket, ipKey)) {
+      return sendSuccess(res, { ok: false, reason: "rate_limited" });
     }
 
     const userId = resolvePairingCode(code);
     if (!userId) {
+      recordRateAttempt(TELEGRAM_PAIR_FAIL_LIMIT.bucket, chatKey, TELEGRAM_PAIR_FAIL_LIMIT);
+      recordRateAttempt(TELEGRAM_PAIR_FAIL_LIMIT.bucket, ipKey, TELEGRAM_PAIR_FAIL_LIMIT);
       await sendTelegramMessage(cfg.botToken, chatId,
-        ` Kode *${code}* tidak valid atau sudah kedaluwarsa.\nGenerate kode baru di JABNET Workspace → Profile.`,
-        { parseMode: "Markdown" });
+        ` Kode tidak valid atau sudah kedaluwarsa.\nGenerate kode baru di JABNET Workspace → Profile.`);
       return sendSuccess(res, { ok: false, reason: "invalid_code" });
     }
+    clearRateAttempts(TELEGRAM_PAIR_FAIL_LIMIT.bucket, chatKey);
 
     const user = await storage.getUser(userId);
     if (!user) return sendSuccess(res, { ok: false, reason: "user_not_found" });
@@ -15290,9 +15350,9 @@ router.post("/api/telegram/webhook", async (req: Request, res: Response) => {
 
     sendSuccess(res, { ok: true, linked: userId });
   } catch (e: any) {
-    // Selalu return 200 ke Telegram supaya tidak spam retry
+    // Selalu return 200 ke Telegram supaya tidak spam retry; detail hanya ke log.
     console.error("[telegram/webhook] error:", e.message);
-    sendSuccess(res, { ok: false, reason: e.message });
+    sendSuccess(res, { ok: false });
   }
 });
 

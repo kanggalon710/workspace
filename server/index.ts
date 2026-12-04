@@ -17,6 +17,8 @@ import { withMitra } from "./tenant-context.js";
 import { AdminSeedError } from "../shared/adminSeed.js";
 import { buildRobotsTxt, buildSitemapXml, isIndexablePath, isKnownSpaPath } from "../shared/routesManifest.js";
 import { serverEnv } from "./env.js";
+import { captureWebhookRawBody } from "./webhook-auth.js";
+import { securityHeaders } from "./http-hardening.js";
 
 // Worker enable flags - di-set di .env (default: enable kalau env tidak diset = backward compat).
 // Untuk cPanel "prod baru", default-nya false (avoid dual-write dgn prod existing).
@@ -36,10 +38,12 @@ const app = express();
 const PORT = serverEnv.port;
 
 // Middleware
+app.disable("x-powered-by");
+app.use(securityHeaders({ isProd: serverEnv.isProd }));
 // Limit 10MB - cukup untuk foto bukti lapangan (auto-compress ke ~300KB per foto)
 // Tapi bisa tahan kalau user upload batch, foto mentah sebelum compress, dll.
 // Default Express 100KB kekecilan → "request entity too large" error.
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({ limit: "10mb", verify: captureWebhookRawBody }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 // express-session DIHAPUS (audit 2026-10-04): tidak ada satu pun pemakaian req.session -

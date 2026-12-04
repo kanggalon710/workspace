@@ -32,7 +32,7 @@ Sebelum mulai coding: validasi enum `customers.status` di prod cPanel - pastikan
 
 ```bash
 ssh -i ~/.ssh/access-jabnet-cpanel jabnet@103.194.47.165 \
-  "mysql -u jabnet_crm_user -p'[REMOVED-SECRET]' jabnet_fiber -e \"SELECT status, COUNT(*) FROM customers GROUP BY status ORDER BY 2 DESC;\""
+  "mysql -u jabnet_crm_user -p'<DB_PASSWORD>' jabnet_fiber -e \"SELECT status, COUNT(*) FROM customers GROUP BY status ORDER BY 2 DESC;\""
 ```
 
 Expected output (rough): mayoritas `active`, possibly minoritas `terminated` / `inactive` / `installing`. Catat hasilnya untuk PR description nanti. Tidak ada code change di step ini.
@@ -129,11 +129,11 @@ Di terminal lain, login dapatkan token:
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:5000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"[REMOVED-SECRET]"}' | jq -r '.data.token')
+  -d '{"username":"admin","password":"<ADMIN_DEFAULT_PASSWORD>"}' | jq -r '.data.token')
 echo "Token: $TOKEN"
 ```
 
-Kalau password admin di local berbeda, ganti `[REMOVED-SECRET]`. Lalu cek response:
+Kalau password admin di local berbeda, ganti `<ADMIN_DEFAULT_PASSWORD>`. Lalu cek response:
 ```bash
 curl -s "http://localhost:5000/api/loyalty/admin/referrals?limit=5" \
   -H "Authorization: Bearer $TOKEN" | jq '.data[0] | {id, refereeName, refereeStatus, refereeIsIsolir, refereeCustomerStatusRaw}'

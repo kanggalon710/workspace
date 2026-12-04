@@ -760,10 +760,10 @@ npm run dev &
 DEV_PID=$!
 sleep 8
 
-# Get admin token (assuming admin/[REMOVED-SECRET] default)
+# Get admin token (assuming admin/<ADMIN_DEFAULT_PASSWORD> default)
 TOKEN=$(curl -sS -X POST http://localhost:3002/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"[REMOVED-SECRET]"}' | grep -oE '"token":"[^"]+"' | cut -d'"' -f4)
+  -d '{"username":"admin","password":"<ADMIN_DEFAULT_PASSWORD>"}' | grep -oE '"token":"[^"]+"' | cut -d'"' -f4)
 echo "Token: $TOKEN"
 
 # List referrals (default - no deleted)
@@ -1072,7 +1072,7 @@ sleep 8
 
 TOKEN=$(curl -sS -X POST http://localhost:3002/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"[REMOVED-SECRET]"}' | grep -oE '"token":"[^"]+"' | cut -d'"' -f4)
+  -d '{"username":"admin","password":"<ADMIN_DEFAULT_PASSWORD>"}' | grep -oE '"token":"[^"]+"' | cut -d'"' -f4)
 
 # Find a customer ID with loyalty record
 CUSTID=$(curl -sS "http://localhost:3002/api/loyalty/admin/leaderboard?limit=1" \
@@ -2052,7 +2052,7 @@ DEV_PID=$!
 sleep 8
 TOKEN=$(curl -sS -X POST http://localhost:3002/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"[REMOVED-SECRET]"}' | grep -oE '"token":"[^"]+"' | cut -d'"' -f4)
+  -d '{"username":"admin","password":"<ADMIN_DEFAULT_PASSWORD>"}' | grep -oE '"token":"[^"]+"' | cut -d'"' -f4)
 ```
 
 Open browser to http://localhost:3002 → login admin → /loyalty:
@@ -2076,7 +2076,7 @@ kill $DEV_PID 2>/dev/null
 - [ ] **Step 4: DB spot-check**
 
 ```bash
-mysql -u jabnet_crm_user -p'[REMOVED-SECRET]' jabnet_fiber <<'SQL'
+mysql -u jabnet_crm_user -p'<DB_PASSWORD>' jabnet_fiber <<'SQL'
 DESCRIBE customer_referrals;
 DESCRIBE customer_discounts;
 DESCRIBE point_redemptions;

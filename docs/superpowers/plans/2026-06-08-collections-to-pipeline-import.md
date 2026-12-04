@@ -772,11 +772,11 @@ Bundle locally → scp → run with node on the box (deploy branch strips `tools
 # LOCAL
 npx esbuild tools/import-collections-to-pipeline.ts --bundle --platform=node --format=esm \
   --target=node22 --external:mysql2 --outfile=/tmp/import-collections.mjs
-sshpass -P passphrase -p '[REMOVED-SECRET]' scp -i ~/.ssh/access-jabnet-cpanel \
+sshpass -P passphrase -p '<SSH_KEY_PASSPHRASE>' scp -i ~/.ssh/access-jabnet-cpanel \
   /tmp/import-collections.mjs jabnet@103.194.47.165:~/repositories/fiber-jabnet/import-collections.mjs
 # ON BOX
 source ~/nodevenv/repositories/fiber-jabnet/22/bin/activate && cd ~/repositories/fiber-jabnet
-DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=jabnet_crm_user DB_PASSWORD='[REMOVED-SECRET]' DB_NAME=jabnet_fiber \
+DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=jabnet_crm_user DB_PASSWORD='<DB_PASSWORD>' DB_NAME=jabnet_fiber \
   JABNET_PRIVATE_ROOT=/home/jabnet/private/fiber-jabnet node import-collections.mjs
 rm ~/repositories/fiber-jabnet/import-collections.mjs
 ```

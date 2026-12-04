@@ -3,6 +3,13 @@
 > Entri terbaru di ATAS. Satu entri per satuan pekerjaan. Jelaskan KENAPA (git sudah
 > mencatat APA). Jangan menulis ulang/menghapus entri lama; tambahkan entri koreksi.
 
+## 2026-12-04 - Security audit round (webhooks, XSS, secrets, headers)
+**Agent:** claude-sonnet-5-5 (Claude Code) | **Status:** selesai lokal di branch `security-audit-2026-12`, BELUM push/deploy
+**Why:** Laporan pihak luar atas satu situs. Webhook Meta/TikTok/Telegram/Chatwoot publik tanpa tanda tangan, markdown mini bisa XSS lewat `"` di href, secret nyata ada di docs/skrip yang di-track, DB legacy 35 MB ter-track.
+**Changes:** `server/webhook-auth.ts` (HMAC Meta, token TikTok/Telegram, Chatwoot fail-closed, raw body), `server/http-hardening.ts` (5 header + error 5xx generik di prod), limiter hitung-semua di webhook/coverage-check/register, pairing Telegram 8 digit + throttle chat/IP, `miniMarkdown` escape kutip + skema allow-list, untrack `legacy-data.db` dan `.claude/settings.local.json`, scrub secret di docs/skrip, `npm audit fix` (lockfile-only).
+**Verified:** tsc 0 error, 530 tes lulus (`shared/ server/ client/lib/`, termasuk 17 tes baru). Secret env wajib: lihat `.env.example` blok "Public webhook authentication".
+**Notes:** Riwayat git MASIH berisi legacy-data.db dan secret lama: rotasi password DB/SSH wajib. CSP belum dipasang (peta Google). Hash SHA-256 legacy belum dihapus.
+
 ## 2026-10-06 - Collection Mitra (tagihan bulanan JABNET → partner ISP)
 **Agent:** Claude Fable 5 (Claude Code) | **Status:** selesai lokal, BELUM commit/deploy
 **Why:** Supervisor tidak punya cara melacak status pembayaran mitra (sudah bayar /
