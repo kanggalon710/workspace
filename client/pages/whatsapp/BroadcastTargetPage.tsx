@@ -656,8 +656,6 @@ function BroadcastForm({ target, onBack }: Props & { onBack: () => void }) {
               <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground flex-wrap">
                 {selectedTemplate.mediaUrl && <span className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-700"> Image</span>}
                 {selectedTemplate.buttons && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700"> Button</span>}
-                {selectedTemplate.compatMode === "text-link" && <span className="px-1.5 py-0.5 rounded bg-success/15 text-success">Text+Link</span>}
-                {selectedTemplate.compatMode !== "text-link" && selectedTemplate.buttons && <span className="px-1.5 py-0.5 rounded bg-warning/15 text-warning">Native</span>}
                 {selectedTemplate.customerFilter === "unpaid" && target === "pelanggan" && <span className="px-1.5 py-0.5 rounded bg-destructive/15 text-destructive">Filter: Belum Bayar</span>}
               </div>
             )}
@@ -1256,7 +1254,6 @@ function TemplatePreview({ template, target, manualText, manualDate }: {
     }
   } catch {}
 
-  const isTextLink = template.compatMode === "text-link";
 
   return (
     <div className="rounded-lg border-2 border-success/30 bg-emerald-50/40 p-3 lg:sticky lg:top-4">
@@ -1269,7 +1266,7 @@ function TemplatePreview({ template, target, manualText, manualDate }: {
       }}>
         <div className="bg-white rounded-lg shadow-sm relative overflow-hidden" style={{ borderTopLeftRadius: 0 }}>
           {/* Image header */}
-          {(template.mediaUrl || (buttons.length > 0 && !isTextLink)) && (
+          {template.mediaUrl && (
             <div className="bg-gradient-to-br from-violet-500 to-purple-600 grid place-items-center aspect-video overflow-hidden">
               {template.mediaUrl ? (
                 <img src={template.mediaUrl} alt="Media template" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
@@ -1282,8 +1279,8 @@ function TemplatePreview({ template, target, manualText, manualDate }: {
           <div className="p-2.5">
             <div className="text-xs whitespace-pre-wrap leading-snug" dangerouslySetInnerHTML={{ __html: rendered }} />
 
-            {/* Text fallback buttons (kalau mode=text-link) */}
-            {isTextLink && buttons.length > 0 && (
+            {/* Buttons are always sent as text links (native buttons do not render on WA mobile) */}
+            {buttons.length > 0 && (
               <div className="mt-2 pt-2 border-t border-dashed text-xs font-mono">
                 <div className="opacity-50">---------------</div>
                 {buttons.map((b, i) => {
@@ -1305,17 +1302,6 @@ function TemplatePreview({ template, target, manualText, manualDate }: {
             {/* Footer */}
             {template.footer && (
               <div className="text-[10px] text-muted-foreground mt-2 italic">{template.footer}</div>
-            )}
-
-            {/* Native button cards (kalau ada image + native mode) */}
-            {!isTextLink && buttons.length > 0 && template.mediaUrl && (
-              <div className="mt-2 pt-2 border-t flex flex-col gap-1">
-                {buttons.map((b, i) => (
-                  <div key={i} className="text-xs text-sky-600 font-semibold py-1.5 border rounded text-center cursor-pointer">
-                    {b.displayText ?? b.label}
-                  </div>
-                ))}
-              </div>
             )}
 
             {/* Time stamp */}

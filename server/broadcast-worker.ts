@@ -16,6 +16,7 @@
 
 import { storage } from "./storage.js";
 import { loadMpwaConfig, sendMpwaRichMessage, normalizePhone, type MpwaButton } from "./mpwa.js";
+import { renderButtonsAsText } from "./wa-button-text.js";
 import { withMitra, getMitraIdOrNull } from "./tenant-context.js";
 
 // In-memory running set untuk prevent double-start
@@ -379,9 +380,11 @@ async function runCampaignLoop(campaignId: number): Promise<void> {
   const allButtons = parseButtons(campaign.buttonsOverride ?? template?.buttons);
   let mediaUrl = template?.mediaUrl ?? undefined;
   const mediaType = (template?.mediaType ?? undefined) as "image" | "video" | "document" | undefined;
-  // v4.2.23: Compat mode - kalau text-link, skip native button (jangan pass buttons ke sendMpwa)
-  const compatMode = (template as any)?.compatMode === "text-link" ? "text-link" : "native";
-  const buttons = compatMode === "text-link" ? undefined : allButtons;
+  // Native buttons are retired: WhatsApp mobile does not render the interactive message the MPWA
+  // gateway sends (/send-button), so image + buttons vanished on phones. Buttons are always sent as
+  // text links appended to the message. The template's compat_mode column is ignored on purpose, so
+  // templates saved as "native" are fixed without a data migration.
+  const buttonsText = allButtons && allButtons.length > 0 ? renderButtonsAsText(allButtons) : "";
 
   // v4.2.23: Detect localhost URL - MPWA server tidak bisa fetch dari local dev.
   // Skip image kalau localhost (untuk text-link mode, image opsional). Untuk native mode, ini akan fallback.
@@ -392,7 +395,7 @@ async function runCampaignLoop(campaignId: number): Promise<void> {
     mediaUrl = undefined;
   }
 
-  console.log(`[broadcast] start campaign ${campaignId} "${campaign.name}" - device=${device?.name ?? "legacy-MPWA"}, rate=${rateLimitMs}ms, buttons=${allButtons?.length ?? 0}, media=${mediaType && mediaUrl ? mediaType : "-"}, compat=${compatMode}${imageWarning ? " [ image localhost skip]" : ""}`);
+  console.log(`[broadcast] start campaign ${campaignId} "${campaign.name}" - device=${device?.name ?? "legacy-MPWA"}, rate=${rateLimitMs}ms, buttons=${allButtons?.length ?? 0}, media=${mediaType && mediaUrl ? mediaType : "-"}, buttons=as-text${imageWarning ? " [ image localhost skip]" : ""}`);
 
   // Fallback ke legacy MPWA config kalau no device set
   const mpwaConfig = device ? null : await loadMpwaConfig();
@@ -423,17 +426,11 @@ async function runCampaignLoop(campaignId: number): Promise<void> {
     if (device) {
       try {
         const { sendViaDevice } = await import("./wa-providers.js");
-        // v4.2.23: untuk text-link mode, append buttons sebagai formatted text ke body pesan
-        let finalMessage = recipient.renderedMessage ?? "";
-        if (compatMode === "text-link" && allButtons && allButtons.length > 0) {
-          const { renderButtonsAsText } = await import("./mpwa.js");
-          finalMessage += renderButtonsAsText(allButtons);
-        }
+        const finalMessage = (recipient.renderedMessage ?? "") + buttonsText;
         const result = await sendViaDevice(device, recipient.phone, {
           message: finalMessage,
           footer,
           imageUrl: mediaUrl,
-          buttons: buttons as any,   // undefined kalau text-link mode
         });
         if (result.sent) {
           await storage.updateRecipientStatus(recipient.id, {
@@ -484,9 +481,8 @@ async function runCampaignLoop(campaignId: number): Promise<void> {
     // Legacy: send via global MPWA config (untuk backward compat)
     try {
       const result = await sendMpwaRichMessage(mpwaConfig, recipient.phone, {
-        message: recipient.renderedMessage ?? "",
+        message: (recipient.renderedMessage ?? "") + buttonsText,
         footer,
-        buttons,
         mediaUrl,
         mediaType,
       });

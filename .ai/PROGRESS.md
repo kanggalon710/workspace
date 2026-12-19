@@ -3,6 +3,13 @@
 > Entri terbaru di ATAS. Satu entri per satuan pekerjaan. Jelaskan KENAPA (git sudah
 > mencatat APA). Jangan menulis ulang/menghapus entri lama; tambahkan entri koreksi.
 
+## 2026-12-19 - Broadcast image + buttons invisible on WhatsApp mobile
+**Agent:** claude-sonnet-5-5 (Claude Code) | **Status:** selesai lokal, BELUM commit/deploy, BELUM diverifikasi di HP
+**Why:** Broadcast MPWA dengan gambar + tombol tampil di WA Web/Desktop tapi tidak di aplikasi HP (teks saja dan gambar+teks tanpa tombol tampil). Penyebab: tombol native dikirim lewat `/send-button` (interactive message), tidak dirender WA mobile untuk akun non-resmi; gambar adalah header pesan yang sama jadi ikut hilang.
+**Changes:** Native button dihentikan. Tombol selalu jadi teks + link di caption `/send-media` atau body `/send-message`. `server/wa-button-text.ts` (baru, tanpa DB, `renderButtonsAsText`), `wa-providers.ts` `sendMpwa` (hapus cabang native + injeksi gambar default imgur), `mpwa.ts` `sendMpwaRichMessage` (pakai `MPWAClient.sendMedia`; kunci body media lama `file` diganti `url` sesuai client), `broadcast-worker.ts` (render tombol sekali, kolom `compat_mode` diabaikan), UI `TemplateWhatsappPage` (kartu Native dihapus) dan `BroadcastTargetPage` (badge/preview Native dihapus).
+**Verified:** tes baru `server/wa-providers-buttons.test.ts` gagal dulu (POST ke /send-button), lulus sesudah fix; tsc 0 error; 509 tes lulus; build OK. Cek visual UI dan kirim nyata ke HP belum dilakukan.
+**Notes:** Setting `mpwa_button_endpoint` dan `wa_default_button_image` kini tidak terpakai. `MPWAClient.sendButton` dan endpoint `/api/whatsapp/devices/:id/send` tetap ada untuk pemakaian eksplisit.
+
 ## 2026-12-04 - Security audit round (webhooks, XSS, secrets, headers)
 **Agent:** claude-sonnet-5-5 (Claude Code) | **Status:** selesai lokal di branch `security-audit-2026-12`, BELUM push/deploy
 **Why:** Laporan pihak luar atas satu situs. Webhook Meta/TikTok/Telegram/Chatwoot publik tanpa tanda tangan, markdown mini bisa XSS lewat `"` di href, secret nyata ada di docs/skrip yang di-track, DB legacy 35 MB ter-track.

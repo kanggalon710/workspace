@@ -27,6 +27,8 @@
  */
 
 import { storage } from "./storage.js";
+import { MPWAClient } from "./mpwa-client.js";
+import { renderButtonsAsText, type MpwaButton } from "./wa-button-text.js";
 
 export interface MpwaConfig {
   url: string;           // base URL, e.g. https://mpwa.jabnet.id
@@ -260,79 +262,23 @@ export async function checkWhatsAppNumber(phone: string): Promise<{ valid: boole
 //      - url    → { type:"url",    displayText:"Label", url:"https://..." }
 //      - copy   → { type:"copy",   displayText:"Label", copyText:"TEXT123" }
 //
-//  Strategi pengiriman:
-//    1. **Kalau ada buttons + image** → kirim native via /public/send-button
-//       (full interactive button + image header).
-//    2. **Kalau ada buttons TANPA image** → karena MPWA mewajibkan image untuk
-//       send-button, kita render button sebagai formatted text di body pesan
-//       + kirim via /send-message biasa.
-//    3. **Kalau ada image tanpa buttons** → /send-media (existing path).
-//    4. **Text-only** → /send-message biasa.
-//
-//  Default endpoint: /public/send-button - bisa di-override via setting
-//  mpwa_button_endpoint kalau gateway pakai path lain.
+//  Strategi pengiriman (native /send-button DIHENTIKAN):
+//    WhatsApp mobile tidak merender interactive message dari gateway ini (Web/Desktop
+//    merender), jadi gambar + tombol hilang di HP. Tombol kini selalu dikirim sebagai
+//    teks link di dalam pesan biasa.
+//    1. Media (+ buttons) → /send-media, tombol sebagai teks link di caption.
+//    2. Buttons tanpa media → /send-message, tombol sebagai teks link.
+//    3. Text-only → /send-message biasa.
 // ====================================================================
 
-/**
- * v4.2.22: MpwaButton - sesuai spec MPWA /send-button.
- * Field utama: type + displayText + (url|phoneNumber|copyText|id).
- * Legacy alias (label, payload) tetap disupport untuk backward compat.
- */
-export interface MpwaButton {
-  type: "reply" | "url" | "call" | "copy";
-  displayText: string;
-  // Per-type fields (sesuai MPWA spec)
-  url?: string;
-  phoneNumber?: string;
-  copyText?: string;
-  id?: string;
-  // Legacy aliases (auto-resolve)
-  label?: string;
-  payload?: string;
-}
-
-const DEFAULT_BUTTON_ENDPOINT = "/public/send-button";
-
-/** Format buttons sebagai text yang dirender di body pesan - fallback untuk no-image button send */
-export function renderButtonsAsText(buttons: MpwaButton[]): string {
-  if (!buttons || buttons.length === 0) return "";
-  const lines: string[] = ["", "---------------"];
-  for (const b of buttons) {
-    const label = b.displayText ?? b.label ?? "";
-    let icon = "▫";
-    let actionLine = "";
-    if (b.type === "url") {
-      icon = "";
-      const u = b.url ?? b.payload;
-      actionLine = u ? `\n   ${u}` : "";
-    } else if (b.type === "call") {
-      icon = "";
-      const ph = b.phoneNumber ?? b.payload;
-      const phone = ph ? normalizePhone(ph) : "";
-      actionLine = phone ? `\n   https://wa.me/${phone}` : "";
-    } else if (b.type === "copy") {
-      icon = "";
-      const c = b.copyText ?? b.payload;
-      actionLine = c ? `\n   Kode: *${c}* _(copy manual)_` : "";
-    } else {
-      icon = "▶";
-      const id = b.id ?? b.payload;
-      actionLine = id ? `\n   _Balas: ${id}_` : "";
-    }
-    lines.push(`${icon} *${label}*${actionLine}`);
-  }
-  lines.push("---------------");
-  return lines.join("\n");
-}
+export { renderButtonsAsText, type MpwaButton } from "./wa-button-text.js";
 
 /**
  * Kirim pesan ke MPWA dengan optional buttons / media.
  *
- * Flow:
- *   - Buttons + image → POST /public/send-button (native interactive button)
- *   - Buttons tanpa image → fallback ke text-button via /send-message
- *   - Image saja → /send-media
- *   - Text saja → /send-message
+ * Flow (tidak ada native button, lihat catatan di atas):
+ *   - Media (+ buttons) → /send-media, buttons sebagai teks link di caption
+ *   - Text (+ buttons)  → /send-message, buttons sebagai teks link
  */
 export async function sendMpwaRichMessage(
   config: MpwaConfig,
@@ -344,94 +290,30 @@ export async function sendMpwaRichMessage(
     mediaUrl?: string;
     mediaType?: "image" | "video" | "document";
   },
-): Promise<{ sent: boolean; error?: string; response?: any; status?: number; mode?: "button" | "media" | "text" }> {
-  const normalizedTo = normalizePhone(toNumber);
-  const normalizedSender = normalizePhone(config.senderNumber);
-  const baseUrl = config.url.replace(/\/$/, "");
+): Promise<{ sent: boolean; error?: string; response?: any; status?: number; mode?: "media" | "text" }> {
   const buttons = Array.isArray(payload.buttons) ? payload.buttons.slice(0, 5) : [];
-  const hasButtons = buttons.length > 0;
-  const hasMedia = !!payload.mediaUrl && !!payload.mediaType;
-  const isImage = hasMedia && payload.mediaType === "image";
+  const text = payload.message + renderButtonsAsText(buttons);
 
-  // -- 1. NATIVE BUTTON (buttons + image) --
-  // MPWA /public/send-button mewajibkan image. Kalau template kasih image, kirim native button.
-  if (hasButtons && isImage) {
-    const endpointSetting = (await storage.getMitraSetting("mpwa_button_endpoint")) ?? "";
-    const endpoint = endpointSetting && endpointSetting.trim() !== ""
-      ? (endpointSetting.startsWith("/") ? endpointSetting : "/" + endpointSetting)
-      : DEFAULT_BUTTON_ENDPOINT;
-
-    const body: any = {
-      api_key: config.apiKey,
-      sender: normalizedSender,
-      number: normalizedTo,
-      message: payload.message,
-      image: payload.mediaUrl,
-      button: buttons.map(b => {
-        const item: any = { type: b.type, displayText: b.label };
-        if (b.type === "url") item.url = b.payload ?? "";
-        else if (b.type === "call") item.phoneNumber = b.payload ? normalizePhone(b.payload) : "";
-        else if (b.type === "copy") item.copyText = b.payload ?? "";
-        // type=reply → cukup displayText, no extra field needed per spec
-        return item;
-      }),
-    };
-    if (payload.footer) body.footer = payload.footer;
-
-    const result = await postMpwa(baseUrl + endpoint, body);
-    if (result.sent) return { ...result, mode: "button" };
-    console.warn(`[MPWA] native button send failed (${result.error}), fallback to text-button`);
-    // Fallthrough → text mode dengan text-buttons appended
-  }
-
-  // -- 2. MEDIA mode (image/video/document tanpa button) --
-  if (hasMedia && !hasButtons) {
-    const body: any = {
-      api_key: config.apiKey,
-      sender: normalizedSender,
-      number: normalizedTo,
-      file: payload.mediaUrl,
-      media_type: payload.mediaType,
-      caption: payload.message,
-    };
-    if (payload.footer) body.footer = payload.footer;
-    const result = await postMpwa(baseUrl + "/send-media", body);
-    if (result.sent) return { ...result, mode: "media" };
-    console.warn(`[MPWA] media send failed, fallback to text: ${result.error}`);
-  }
-
-  // -- 3. TEXT mode (default, juga fallback dari button kalau gagal) --
-  //   - Append text-button kalau ada button (universal fallback)
-  //   - Kalau ada image tapi button gagal, image-nya hilang tapi pesan tetap sampai
-  const buttonText = hasButtons ? renderButtonsAsText(buttons) : "";
-  const fullMessage = payload.message + buttonText;
-  const result = await sendMpwaMessage(config, toNumber, fullMessage, payload.footer);
-  return { ...result, mode: "text" };
-}
-
-/** Internal helper: POST ke MPWA + parse response. */
-async function postMpwa(url: string, body: any): Promise<{ sent: boolean; error?: string; response?: any; status?: number }> {
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
+  if (payload.mediaUrl && payload.mediaType) {
+    const client = new MPWAClient({
+      apiKey: config.apiKey,
+      sender: config.senderNumber,
+      baseUrl: config.url,
+      timeoutMs: 20_000,
     });
-    let bodyJson: any = null;
-    try { bodyJson = await res.json(); } catch {}
-    const success = res.ok && bodyJson?.status === true;
-    if (success) {
+    const r = await client.sendMedia(toNumber, payload.mediaType, payload.mediaUrl, {
+      caption: text,
+      footer: payload.footer,
+    });
+    if (r.status === true) {
       await storage.setMitraSetting("mpwa_last_success_at", new Date().toISOString());
-      return { sent: true, response: bodyJson, status: res.status };
+      return { sent: true, response: r, mode: "media" };
     }
-    const errMsg = bodyJson?.msg
-      || (bodyJson?.errors ? JSON.stringify(bodyJson.errors) : null)
-      || `HTTP ${res.status}`;
-    return { sent: false, error: errMsg, response: bodyJson, status: res.status };
-  } catch (err: any) {
-    return { sent: false, error: err.message || "Network error" };
+    console.warn(`[MPWA] media send failed, fallback to text: ${r.msg}`);
   }
+
+  const result = await sendMpwaMessage(config, toNumber, text, payload.footer);
+  return { ...result, mode: "text" };
 }
 
 /** Get device status dari MPWA (Connected / Disconnect) */

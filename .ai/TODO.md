@@ -293,3 +293,17 @@
 - [ ] Hapus penerimaan hash SHA-256 legacy (routes.ts `verifyPassword`): hitung user dengan hash 64 hex, paksa reset bagi yang tidak login 30 hari, lalu hapus cabang.
 - [ ] `globalWriteGuard` masih allow-by-default untuk ~187 endpoint tak ter-map (teamspace, hr, loyalty, broadcast, whatsapp, ...); semuanya sudah wajib login dan mayoritas punya guard internal. Petakan per keluarga dengan test sebelum balik ke deny-by-default.
 - [ ] Sisa advisory: drizzle-orm (<0.45.2) dan zod (<4.6.6) butuh major/minor besar.
+
+## Security audit 2026-12-04 follow-ups
+- [ ] Before updating the server set META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, TIKTOK_WEBHOOK_TOKEN (header X-Webhook-Token), TELEGRAM_WEBHOOK_SECRET (re-run setWebhook with the same secret_token) and the Chatwoot secret; until then those webhooks reject everything.
+- [ ] Owner must name the username(s) to reset: no chief0012 row exists in jabnet_workspace_main (bcrypt cost 10).
+- [ ] Ask GitHub Support to purge old commit SHAs and refs/pull/*, and rotate every secret that was in the old history.
+- [ ] Drop the legacy SHA-256 password path after migration; globalWriteGuard leaves 187 write routes unmapped.
+- [ ] Rotate the credentials listed in the audit report that belong to this app (see report).
+
+## WhatsApp broadcast buttons (2026-12-19)
+- [ ] Owner: kirim broadcast uji ke HP (teks, gambar saja, gambar + tombol) dan konfirmasi ketiganya tampil di aplikasi WA HP.
+- [ ] Jalankan `qa-audit`/`qa-visual` pada halaman template WhatsApp (360/768/1280/1920); belum dilakukan.
+- [ ] Hapus setting tak terpakai `mpwa_button_endpoint` dan `wa_default_button_image` dari UI /integrations bila ada.
+- [ ] Cek apakah `paru-sukawarga10` dan `stai-sukawarga` (`app/Services/MpwaService.php`, endpoint `/send-button-message`) punya masalah yang sama; belum diverifikasi.
+
