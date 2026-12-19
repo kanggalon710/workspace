@@ -362,10 +362,6 @@ function TemplateForm({ template, type, onBack }: {
   // v4.2.23: upload progress + compatibility mode
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // v4.2.23: Compatibility mode - Native Button default (tap-able), Text+Link fallback kalau ada issue
-  const [compatMode, setCompatMode] = useState<"native" | "text-link">(
-    (template as any)?.compatMode === "text-link" ? "text-link" : "native"
-  );
   const [buttons, setButtons] = useState<MpwaButton[]>(() => {
     if (!template?.buttons) return [];
     try {
@@ -405,7 +401,8 @@ function TemplateForm({ template, type, onBack }: {
         mediaType: imageUrl?.trim() ? "image" : null,
         buttons: buttons.length > 0 ? JSON.stringify(buttons.map(b => sanitizeButton(b))) : null,
         // v4.2.23: compat mode
-        compatMode,
+        // Native buttons are retired (WA mobile does not render them); server always sends text links.
+        compatMode: "text-link",
       };
       return isEdit
         ? api.put(`/mpwa/templates/${template!.id}`, body)
@@ -675,8 +672,8 @@ function TemplateForm({ template, type, onBack }: {
           <div className="flex-1">
             <h2 className="font-bold text-sm">Tombol Interaktif & Image (Opsional)</h2>
             <p className="text-[11px] text-muted-foreground">
-              Tambahkan tombol Reply / Call / URL / Copy + image header untuk broadcast yang lebih engaging.
-              Image <strong>wajib</strong> kalau ingin tombol muncul native di WhatsApp (spec MPWA <code>/send-button</code>).
+              Tambahkan tombol Reply / Call / URL / Copy dan gambar untuk broadcast yang lebih engaging.
+              Tombol dikirim sebagai teks + link di bawah pesan (tampil di semua WhatsApp, termasuk aplikasi HP).
             </p>
           </div>
         </div>
@@ -799,65 +796,11 @@ function TemplateForm({ template, type, onBack }: {
           />
         </div>
 
-        {/* v4.2.23: Compatibility Mode */}
-        <div className="rounded-md border bg-muted/10 p-3">
-          <label className="text-xs font-bold uppercase tracking-wider mb-2 block">Mode Pengiriman</label>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {/* Native Button - tap-able tombol */}
-            <label className={cn(
-              "rounded-md border-2 p-2.5 cursor-pointer transition",
-              compatMode === "native" ? "border-violet-500 bg-violet-50/40 ring-2 ring-violet-200" : "border-muted hover:border-foreground/30"
-            )}>
-              <input type="radio" name="compat-mode" checked={compatMode === "native"} onChange={() => setCompatMode("native")} className="sr-only" />
-              <div className="flex items-start gap-2">
-                <div className={cn("h-3.5 w-3.5 rounded-full border-2 mt-0.5 shrink-0",
-                  compatMode === "native" ? "border-violet-600 bg-violet-600 ring-2 ring-violet-200" : "border-muted-foreground"
-                )} />
-                <div className="flex-1">
-                  <div className="text-sm font-bold">Native Button</div>
-                  <div className="text-[10px] text-muted-foreground mt-0.5">
-                    Tombol interaktif <strong>tap-able</strong> di WhatsApp. Pakai MPWA <code>/send-button</code>.
-                    Butuh image header dengan URL <strong>public</strong> (imgur/CDN).
-                  </div>
-                  <div className="text-[10px] text-violet-700 mt-1 font-semibold">
-                     Tip: Pakai tipe URL/Call/Copy lebih reliable dari Reply. Image WAJIB public URL.
-                  </div>
-                </div>
-              </div>
-            </label>
-            {/* Text + Link - fallback */}
-            <label className={cn(
-              "rounded-md border-2 p-2.5 cursor-pointer transition",
-              compatMode === "text-link" ? "border-emerald-500 bg-emerald-50/40 ring-2 ring-emerald-200" : "border-muted hover:border-foreground/30"
-            )}>
-              <input type="radio" name="compat-mode" checked={compatMode === "text-link"} onChange={() => setCompatMode("text-link")} className="sr-only" />
-              <div className="flex items-start gap-2">
-                <div className={cn("h-3.5 w-3.5 rounded-full border-2 mt-0.5 shrink-0",
-                  compatMode === "text-link" ? "border-emerald-600 bg-emerald-600 ring-2 ring-emerald-200" : "border-muted-foreground"
-                )} />
-                <div className="flex-1">
-                  <div className="text-sm font-bold flex items-center gap-1.5">
-                    Text + Link
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-200 text-emerald-800">FALLBACK</span>
-                  </div>
-                  <div className="text-[10px] text-muted-foreground mt-0.5">
-                    Tombol jadi teks + link di body pesan. <strong>100% kompatibel</strong> semua versi WA.
-                    Pilih ini kalau pelanggan ada yg dapat "versi tidak mendukung".
-                  </div>
-                </div>
-              </div>
-            </label>
-          </div>
-          {compatMode === "native" && (
-            <div className="mt-2 rounded-md bg-violet-50 border border-violet-200 px-3 py-2 text-[11px] text-violet-900 leading-snug">
-              <strong> Tips supaya native button reliable:</strong>
-              <ul className="list-disc ml-4 mt-1 space-y-0.5">
-                <li>Image header WAJIB pakai <strong>URL public</strong> - host di imgur/CDN, bukan localhost/intranet</li>
-                <li><strong>Tipe URL/Call/Copy</strong> lebih sering diterima WA dibanding Reply</li>
-                <li>Beberapa WA versi tertentu (terutama yang sangat baru/lama) mungkin tetap menolak - kalau itu kejadian massal, switch ke <em>Text + Link</em></li>
-              </ul>
-            </div>
-          )}
+        {/* Native buttons are not offered: WhatsApp mobile does not render them (see server/wa-button-text.ts) */}
+        <div className="rounded-md border border-emerald-200 bg-emerald-50/40 px-3 py-2 text-[11px] leading-snug text-emerald-900">
+          <strong>Mode pengiriman: Teks + Link.</strong> Tombol tampil sebagai teks dan link di bawah pesan
+          (gambar tetap dikirim di atasnya). Tombol interaktif bawaan WhatsApp tidak dipakai karena
+          tidak muncul di aplikasi WhatsApp HP.
         </div>
 
         {/* Button list */}
@@ -870,15 +813,6 @@ function TemplateForm({ template, type, onBack }: {
               Tambah Tombol
             </Button>
           </div>
-
-          {!imageUrl && buttons.length > 0 && (
-            <div className="mb-2 px-2.5 py-1.5 rounded bg-sky-50 border border-sky-200 text-[11px] text-sky-900 leading-snug">
-              ℹ <strong>Image kosong:</strong> Saat broadcast, sistem otomatis pakai{" "}
-              <strong>default banner JABNET</strong> sebagai image header, jadi tombol tetap muncul native di WhatsApp.
-              Isi URL Gambar di atas kalau mau pakai image custom.
-              <span className="block mt-1 opacity-70">(Admin bisa set default image global di /integrations)</span>
-            </div>
-          )}
 
           {buttons.length === 0 ? (
             <div className="text-[11px] text-muted-foreground italic text-center py-4 border border-dashed rounded">

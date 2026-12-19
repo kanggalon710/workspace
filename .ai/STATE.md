@@ -1,5 +1,5 @@
 # STATE - JABNET Workspace
-Updated: 2026-12-04 by claude-sonnet-5-5 (Claude Code)
+Updated: 2026-12-19 by claude-sonnet-5-5 (Claude Code)
 
 ## What this is
 Operational platform for JABNET FTTH. Backend: Node 20, Express 5, Drizzle/MySQL.
@@ -64,3 +64,15 @@ branch/commit) - the working tree holds it uncommitted on local `main`.
 ## Recently touched
 See `.ai/PROGRESS.md` 2026-10-06 entry (Collection Mitra) for the full file list.
 By Claude Fable 5 (Claude Code).
+
+## Security audit 2026-12-04 (by claude-sonnet-5-5 (Claude Code))
+History scrubbed with git filter-repo and force-pushed (owner approved, this repo only); main is da473a1 with Collection Mitra and the security fixes. Server NOT updated.
+Live super admin rows were reset to the owner's password (hashed, verified with Hash::check); old hashes are backed up owner-only under ~/backups/security-audit-2026-12/ on the server account.
+Full findings and the credential rotation list: SECURITY-AUDIT-2026-12.md (in the Website workspace folder, outside any repo)
+Open: (1) Before updating the server set META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, TIKTOK_WEBHOOK_TOKEN (header X-Webhook-Token), TELEGRAM_WEBHOOK_SECRET (re-run setWebhook with the same secret_token) and the Chatwoot secret; until then those webhooks reject everything. (2) Owner must name the username(s) to reset: no chief0012 row exists in jabnet_workspace_main (bcrypt cost 10). (3) Ask GitHub Support to purge old commit SHAs and refs/pull/*, and rotate every secret that was in the old history. (4) Drop the legacy SHA-256 password path after migration; globalWriteGuard leaves 187 write routes unmapped.
+
+## WhatsApp broadcast buttons (2026-12-19, local, not committed)
+Native MPWA buttons (`/send-button`) are retired: WA mobile does not render them. Buttons are always text links
+(`server/wa-button-text.ts`) inside `/send-media` or `/send-message`. Server ignores template `compat_mode`.
+Unverified on a real phone; see TODO "WhatsApp broadcast buttons".
+

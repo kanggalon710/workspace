@@ -16,6 +16,7 @@
  */
 
 import type { WaDevice } from "../shared/schema.js";
+import { renderButtonsAsText, type MpwaButton } from "./wa-button-text.js";
 
 export interface WaProviderConfig {
   apiKey?: string;
@@ -183,77 +184,24 @@ async function sendMpwa(cfg: WaProviderConfig, sender: string, to: string, p: Se
       return { sent: false, error: typeof r.msg === "string" ? r.msg : "Sticker send failed", response: r };
     }
 
-    const hasButtons = (p.buttons?.length ?? 0) > 0;
-    // v4.2.23: Kalau ada button tapi gak ada image, inject default image
-    // (MPWA /send-button WAJIB image - kalau kosong, button gak akan muncul native).
-    // Default image bisa di-override via setting `wa_default_button_image`.
-    let effectiveImageUrl = p.imageUrl;
-    if (hasButtons && !effectiveImageUrl) {
-      const { storage } = await import("./storage.js");
-      const defaultImage = await storage.getMitraSetting("wa_default_button_image");
-      // Fallback hardcoded - imgur reliable, MPWA bisa fetch
-      effectiveImageUrl = defaultImage || "https://i.imgur.com/9xbmtMm.jpeg";
-    }
-    const hasImage = !!effectiveImageUrl;
+    // Native buttons (/send-button) are NOT used: WhatsApp mobile does not render the interactive
+    // message the gateway produces, so image + buttons vanished on phones (Web/Desktop showed it).
+    // Buttons are rendered as text links in the caption/body of an ordinary message instead.
+    const buttonText = renderButtonsAsText((p.buttons ?? []).slice(0, 5) as MpwaButton[]);
 
-    // 6. Native button (image wajib) - pakai MPWA spec format langsung
-    if (hasButtons && hasImage) {
-      const r = await client.sendButton(to, {
-        message: p.message,
-        image: effectiveImageUrl!,
-        button: p.buttons!.slice(0, 5).map(b => {
-          // Single source of truth = MPWA spec format
-          // Auto-fallback dari legacy field (label, payload) kalau ada
-          const displayText = b.displayText ?? b.label ?? "";
-          const item: any = { type: b.type, displayText };
-          if (b.type === "url") item.url = b.url ?? b.payload ?? "";
-          else if (b.type === "call") item.phoneNumber = b.phoneNumber ?? b.payload ?? "";
-          else if (b.type === "copy") item.copyText = b.copyText ?? b.payload ?? "";
-          else if (b.type === "reply") {
-            const id = b.id ?? b.payload;
-            if (id) item.id = id;
-          }
-          return item;
-        }),
-        footer: p.footer,
-      });
-      if (r.status) return { sent: true, response: r, mode: "button" };
-      return { sent: false, error: typeof r.msg === "string" ? r.msg : "Button send failed", response: r };
-    }
-
-    // 7. Media (image/video/audio/document) tanpa button - pakai original imageUrl (bukan default)
+    // 6. Media (image/video/audio/document), buttons (if any) appended to the caption as text links
     if (p.imageUrl || p.mediaType) {
       const mediaType = (p.mediaType ?? "image") as "image" | "video" | "audio" | "document";
       const r = await client.sendMedia(to, mediaType, p.imageUrl!, {
-        caption: p.mediaCaption ?? p.message,
+        caption: (p.mediaCaption ?? p.message) + buttonText,
         footer: p.footer,
       });
       if (r.status) return { sent: true, response: r, mode: "image" };
       return { sent: false, error: typeof r.msg === "string" ? r.msg : "Media send failed", response: r };
     }
 
-    // 8. Text + text-button fallback (kalau ada button tapi tidak ada image)
-    let message = p.message;
-    if (hasButtons) {
-      message += "\n\n---------------";
-      for (const b of p.buttons!.slice(0, 5)) {
-        const icon = b.type === "url" ? "" : b.type === "call" ? "" : b.type === "copy" ? "" : "▶";
-        const label = b.displayText ?? b.label ?? "";
-        let action = "";
-        if (b.type === "url") {
-          const u = b.url ?? b.payload;
-          if (u) action = `\n   ${u}`;
-        } else if (b.type === "call") {
-          const ph = b.phoneNumber ?? b.payload;
-          if (ph) action = `\n   https://wa.me/${normalizePhone(ph)}`;
-        } else if (b.type === "copy") {
-          const c = b.copyText ?? b.payload;
-          if (c) action = `\n   Kode: *${c}*`;
-        }
-        message += `\n${icon} *${label}*${action}`;
-      }
-      message += "\n---------------";
-    }
+    // 7. Text, buttons (if any) appended as text links
+    const message = p.message + buttonText;
     const r = await client.sendText(to, message, { footer: p.footer });
     if (r.status) return { sent: true, response: r, mode: "text" };
     return { sent: false, error: typeof r.msg === "string" ? r.msg : "Text send failed", response: r };
